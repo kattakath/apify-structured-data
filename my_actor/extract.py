@@ -70,27 +70,29 @@ def _is_schema_context(context: Any) -> bool:
     return False
 
 
-def _schema_types(node: Any, schema_context: bool, found: set[str]) -> None:
-    if isinstance(node, list):
-        for item in node:
-            _schema_types(item, schema_context, found)
-        return
-    if not isinstance(node, dict):
-        return
-    if "@context" in node:
-        schema_context = _is_schema_context(node["@context"])
-    declared = node.get("@type")
-    for name in declared if isinstance(declared, list) else [declared]:
-        if not isinstance(name, str) or not name:
+def _schema_types(root: Any, found: set[str]) -> None:
+    """Add every schema.org type under `root` to `found`. Iterative (an explicit stack), so a hostile page's
+    deeply nested JSON-LD cannot exhaust Python's recursion limit."""
+    stack: list[tuple[Any, bool]] = [(root, False)]
+    while stack:
+        node, schema_context = stack.pop()
+        if isinstance(node, list):
+            stack.extend((item, schema_context) for item in node)
             continue
-        prefix = next((p for p in _SCHEMA_PREFIXES if name.startswith(p)), None)
-        if prefix:
-            found.add(name[len(prefix) :].strip("/"))
-        elif schema_context and ":" not in name and "/" not in name:
-            found.add(name)
-    for key, value in node.items():
-        if key not in ("@type", "@context"):
-            _schema_types(value, schema_context, found)
+        if not isinstance(node, dict):
+            continue
+        if "@context" in node:
+            schema_context = _is_schema_context(node["@context"])
+        declared = node.get("@type")
+        for name in declared if isinstance(declared, list) else [declared]:
+            if not isinstance(name, str) or not name:
+                continue
+            prefix = next((p for p in _SCHEMA_PREFIXES if name.startswith(p)), None)
+            if prefix:
+                found.add(name[len(prefix) :].strip("/"))
+            elif schema_context and ":" not in name and "/" not in name:
+                found.add(name)
+        stack.extend((value, schema_context) for key, value in node.items() if key not in ("@type", "@context"))
 
 
 def extract(html: str, base_url: str, formats: list[str]) -> dict[str, Any]:
@@ -119,8 +121,8 @@ def extract(html: str, base_url: str, formats: list[str]) -> dict[str, Any]:
         else:
             out["jsonld"] = out["jsonld"] + _typed_rdfa(items)
     found: set[str] = set()
-    _schema_types(out["jsonld"], False, found)
-    _schema_types(out["microdata"], False, found)
+    _schema_types(out["jsonld"], found)
+    _schema_types(out["microdata"], found)
     out["types"] = sorted(found)
     out["error"] = "; ".join(errors) or None
     return out
@@ -130,7 +132,9 @@ def _timestamp(when: datetime | None) -> str:
     return (when or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def page_record(url: str, status: int, extracted: dict[str, Any], *, fetched_at: datetime | None = None) -> dict[str, Any]:
+def page_record(
+    url: str, status: int, extracted: dict[str, Any], *, fetched_at: datetime | None = None
+) -> dict[str, Any]:
     """A structured_page.v1 record for a fetched page: `extracted` is what `extract` returned."""
     return {"url": url, "fetched_at": _timestamp(fetched_at), "status": status, **extracted}
 

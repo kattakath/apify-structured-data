@@ -57,26 +57,37 @@ is generated from it). An example row for a synthetic page:
 
 ## Pricing
 
-Pay per event, with one event, `page-extracted`: a page fetched with an HTTP status below 400 and
-extracted. Blocked, unreachable and error pages are recorded but not charged. Pricing is currently off,
-so the Actor is free apart from Apify's platform usage.
+Pay per event, with one event, `page-extracted`: an HTML page received with an HTTP status below 400 and
+extracted. Blocked, refused, unreachable, non-HTML, oversized and error pages get a row but are not
+charged. When the run's charge limit is reached, the Actor stops fetching. Pricing is currently off, so
+the Actor is free apart from Apify's platform usage.
 
 ## Limits
 
-- **No crawling:** only the start URLs are fetched. Pages that build their structured data with
-  JavaScript are not rendered, so data injected client-side is missed.
-- **robots.txt:** a site's robots.txt is fetched once per origin. A missing file (4xx) allows everything.
-  An unreachable one (5xx or network error) disallows everything, as RFC 9309 says. A blocked page gives a
-  row with `status` 0 and `error` "blocked by robots.txt".
-- **Start URLs:** only absolute http(s) URLs are read; anything else, and repeats, are skipped with a
-  warning in the log (no row).
-- **Redirects** are followed. robots.txt is checked for the start URL only, not for where it redirects.
+- **No crawling:** only the start URLs are fetched (up to `maxPages`). Pages that build their structured
+  data with JavaScript are not rendered, so data injected client-side is missed.
+- **Start URLs** are normalised (an international host becomes punycode, a non-ASCII path is
+  percent-encoded). Anything that is not an absolute http(s) URL, and repeats, are skipped with a warning
+  in the log and get no row.
+- **Redirects** are followed by the Actor itself, at most 5. Every hop, the start URL included, must be
+  http(s), must resolve only to public addresses (never loopback, private, link-local or reserved ones), and
+  must be allowed by that hop's own robots.txt. A refused hop gives a row with `status` 0 and an `error`
+  starting "refused". More than 5 redirects give "too many redirects".
+- **robots.txt** is fetched once per origin, following at most 5 redirects and reading at most 500 KiB. A
+  missing file (4xx) allows everything. An unreachable one (5xx, a network error, or too many redirects)
+  disallows everything, as RFC 9309 allows. A blocked page gives `status` 0 and "blocked by robots.txt".
+  `respectRobotsTxt: false` skips robots.txt, never the address check.
+- **Bounds:** each request must complete within 60 seconds. Only HTML (`text/html`,
+  `application/xhtml+xml`, or no content type) is read; anything else gives "not HTML: <type>". A page over
+  5 MB is not extracted.
 - **Errors:** a page that cannot be fetched gives `status` 0 and an `error` starting "fetch failed". An
-  HTTP error gives its status and `error` "HTTP <status>". A malformed block in one syntax sets `error`
-  (for example "json-ld: ...") while the other syntaxes are still extracted.
+  HTTP error gives its status and "HTTP <status>". A malformed block in one syntax sets `error` (for
+  example "json-ld: ...") while the other syntaxes are still extracted. Any other failure on one page gives
+  a row with an `error` starting "failed" and the run goes on.
 - **RDFa:** only RDFa nodes with a type are kept, and they go into `jsonld`. Untyped RDFa (usually the
   Open Graph tags again) is dropped, and so are blank-node ids.
-- The request rate never exceeds `maxRequestsPerMinute`, and requests are sent one at a time.
+- **Rate:** requests are sent one at a time, robots.txt fetches and redirect hops included, never faster
+  than `maxRequestsPerMinute`.
 
 ## Legal
 

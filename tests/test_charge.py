@@ -28,7 +28,9 @@ def test_charge_calls_the_sdk_when_pricing_is_on(monkeypatch, tmp_path):
         @staticmethod
         async def charge(event_name, *, count):
             calls.append((event_name, count))
+            return "charge-result"
 
     monkeypatch.setitem(sys.modules, "apify", types.SimpleNamespace(Actor=Actor))
-    asyncio.run(charging.charge("page-extracted", count=3))
+    result = asyncio.run(charging.charge("page-extracted", count=3))
     assert calls == [("page-extracted", 3)]
+    assert result == "charge-result"  # the SDK's ChargeResult is returned, so main can see the limit

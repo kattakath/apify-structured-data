@@ -52,3 +52,48 @@ RDFA_ONLY = """<!doctype html>
 </body></html>"""
 
 ALL_FORMATS = ["json-ld", "microdata", "opengraph", "rdfa"]
+
+DEEP_JSONLD = (
+    '<html><head><script type="application/ld+json">{"@context": "https://schema.org", "@type": "Thing", "x": '
+    + '{"a": ' * 3000
+    + "1"
+    + "}" * 3000
+    + "}</script></head><body></body></html>"
+)
+
+HTML = {"content-type": "text/html; charset=utf-8"}
+
+
+async def public_resolver(host, port):
+    """A stand-in DNS: every name is a public address, except the ones a test needs to be private."""
+    return {"localhost": ["127.0.0.1"], "intranet.invalid": ["10.0.0.7"]}.get(host, ["1.1.1.1"])
+
+
+def respond(status=200, text="", headers=None, content=None):
+    """A route: a fresh httpx.Response per request."""
+    import httpx
+
+    def route(request):
+        if content is not None:
+            return httpx.Response(status, content=content, headers=headers if headers is not None else HTML)
+        return httpx.Response(status, text=text, headers=headers if headers is not None else HTML)
+
+    return route
+
+
+def redirect(location, status=302):
+    return respond(status, headers={"location": location})
+
+
+def site(routes, sent=None):
+    """An httpx.MockTransport serving `routes` ({url: route}); anything else is a 404. Every request is
+    appended to `sent`."""
+    import httpx
+
+    def handler(request):
+        if sent is not None:
+            sent.append(request)
+        route = routes.get(str(request.url))
+        return route(request) if route else httpx.Response(404, text="not found", headers=HTML)
+
+    return httpx.MockTransport(handler)

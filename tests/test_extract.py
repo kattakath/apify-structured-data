@@ -5,7 +5,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from fixtures import ALL_FORMATS, BASE, JSONLD_ONLY, MALFORMED_JSONLD, MICRODATA_ONLY, NONE, OG_ONLY, RDFA_ONLY
+from fixtures import (
+    ALL_FORMATS,
+    BASE,
+    DEEP_JSONLD,
+    JSONLD_ONLY,
+    MALFORMED_JSONLD,
+    MICRODATA_ONLY,
+    NONE,
+    OG_ONLY,
+    RDFA_ONLY,
+)
 from jsonschema import Draft202012Validator, FormatChecker
 
 from my_actor.extract import extract, failed_record, page_record
@@ -72,6 +82,11 @@ def test_rdfa_typed_nodes_fold_into_jsonld_deterministically():
     ]  # blank-node @id dropped; the page's untyped rdfa#usesVocabulary node dropped
     assert out["types"] == ["Product"]
     assert extract(RDFA_ONLY, BASE, ALL_FORMATS) == out
+
+
+def test_a_3000_deep_jsonld_block_does_not_exhaust_the_stack():
+    out = extract(DEEP_JSONLD, BASE, ALL_FORMATS)
+    assert out["types"] == ["Thing"] and out["error"] is None
 
 
 def test_formats_select_what_is_extracted():
