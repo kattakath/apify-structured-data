@@ -72,7 +72,11 @@ the Actor is free apart from Apify's platform usage.
 - **Redirects** are followed by the Actor itself, at most 5. Every hop, the start URL included, must be
   http(s), must resolve only to public addresses (never loopback, private, link-local or reserved ones), and
   must be allowed by that hop's own robots.txt. A refused hop gives a row with `status` 0 and an `error`
-  starting "refused". More than 5 redirects give "too many redirects".
+  starting "refused". More than 5 redirects give "too many redirects"; a redirect with no `Location` gives
+  "redirect without Location" (not charged). Public means globally routable: shared (100.64.0.0/10) and
+  other special-purpose ranges are refused too.
+- **DNS rebinding gap:** the address is checked, then the HTTP client resolves the name again to connect,
+  so a DNS server that answers differently the second time can get past the check.
 - **robots.txt** is fetched once per origin, following at most 5 redirects and reading at most 500 KiB. A
   missing file (4xx) allows everything. An unreachable one (5xx, a network error, or too many redirects)
   disallows everything, as RFC 9309 allows. A blocked page gives `status` 0 and "blocked by robots.txt".

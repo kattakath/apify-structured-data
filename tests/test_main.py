@@ -29,6 +29,7 @@ ROUTES = {
     "https://example.invalid/private/red": respond(200, JSONLD_ONLY),
     "https://example.invalid/widgets/moved": redirect("http://169.254.169.254/latest/meta-data/"),
     "https://example.invalid/widgets/%C3%BCber": respond(200, JSONLD_ONLY),
+    "https://example.invalid/widgets/bare": respond(302, "<html>moved</html>"),
 }
 
 
@@ -163,6 +164,12 @@ def test_an_unexpected_failure_gives_a_failed_row_and_the_run_continues(monkeypa
     pushed, charged, _, _ = _run(monkeypatch, _input(*urls), extract_with=explode)
     assert pushed[0]["status"] == 0 and pushed[0]["error"] == "failed: RuntimeError: boom"
     assert pushed[1]["url"] == BASE and charged == [("page-extracted", 1)]
+
+
+def test_a_bare_redirect_gives_an_error_row_and_no_charge(monkeypatch):
+    pushed, charged, _, _ = _run(monkeypatch, _input("https://example.invalid/widgets/bare"))
+    assert pushed[0]["status"] == 302 and pushed[0]["error"] == "redirect without Location"
+    assert charged == []
 
 
 def test_the_run_stops_when_the_charge_limit_is_reached(monkeypatch):

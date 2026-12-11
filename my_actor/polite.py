@@ -104,9 +104,7 @@ def public_address(address: str) -> bool:
     ip = ipaddress.ip_address(address.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
-    return not (
-        ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
-    )
+    return ip.is_global and not ip.is_multicast  # is_global excludes shared (100.64/10), private, reserved, ...
 
 
 class Refused(Exception):
@@ -229,6 +227,8 @@ class Fetcher:
                         return Outcome(r.status, error=f"too many redirects (more than {MAX_HOPS})")
                     target = urljoin(target, r.location)
                     continue
+                if r.status in REDIRECTS:
+                    return Outcome(r.status, error="redirect without Location")
                 if r.status >= 400:
                     return Outcome(r.status, error=f"HTTP {r.status}")
                 if not _html(r.content_type):

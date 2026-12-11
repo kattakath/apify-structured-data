@@ -81,7 +81,7 @@ def test_normalise_url():
 
 @pytest.mark.parametrize(
     "address", ["127.0.0.1", "10.0.0.7", "192.168.1.1", "169.254.169.254", "::1", "fe80::1%en0", "0.0.0.0",
-                "240.0.0.1", "224.0.0.1", "::ffff:127.0.0.1", "fc00::1"],
+                "240.0.0.1", "224.0.0.1", "::ffff:127.0.0.1", "fc00::1", "100.64.0.1"],
 )  # fmt: skip
 def test_non_public_addresses_are_refused(address):
     assert not public_address(address)
@@ -189,6 +189,12 @@ def test_more_than_five_redirects_give_an_error():
     outcome, sent, _, _ = _fetch(routes, f"{A}/r0")
     assert outcome.text is None and "too many redirects" in outcome.error
     assert sent.count(f"{A}/robots.txt") == 1 and len(sent) == 1 + MAX_HOPS + 1
+
+
+def test_a_redirect_without_location_gives_an_error():
+    routes = {f"{A}/robots.txt": ALLOW_ALL, f"{A}/bare": respond(302, "<html>moved</html>")}
+    outcome, _, _, _ = _fetch(routes, f"{A}/bare")
+    assert outcome.text is None and outcome.status == 302 and outcome.error == "redirect without Location"
 
 
 def test_non_html_is_not_read_and_gives_an_error():
