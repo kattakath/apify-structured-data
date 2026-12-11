@@ -1,0 +1,33 @@
+actor  = "ismailkattakath/structured-data-extractor"
+build  = "0.1.1"
+record = "structured_page.v1"
+
+[cost]
+mode = "compute"  # your own Actor: capped by memory x timeout x harness compute_unit_usd
+memory_mbytes = 1024  # sent on every run (operator-approved test size, 2026-12-11)
+timeout_secs = 300  # sent on every run; the server kills the run at it
+cap_usd_per_run = 0.04  # 1 GB x 300 s x $0.40/CU = $0.0333, rounded up to the cent
+
+[input.defaults]
+startUrls = [
+  { url = "https://schema.org/Person" },
+  { url = "https://schema.org/Product" },
+  { url = "https://schema.org/Event" },
+  { url = "https://schema.org/Organization" },
+  { url = "https://schema.org/Recipe" },
+]
+maxRequestsPerMinute = 30
+
+[input.aliases]
+"urls" = "startUrls"
+"limit" = "maxPages"
+
+[map]
+"url" = "url"
+"fetched_at" = "fetched_at"
+"status" = "status"
+"types" = "types"
+"jsonld" = "jsonld"
+"microdata" = "microdata"
+"opengraph" = "opengraph"
+"error" = "error"

@@ -12,7 +12,7 @@ state_env = "STRUCTURED_DATA_STATE"      # ledger and plans: local machine state
 monthly_usd = 5.0                # hard: month-to-date + each run's cap_usd_per_run must fit
 # Your account's $ per compute unit (1 GB for 1 hour), from your Apify plan. Required before
 # `profile add --mode compute <you>/<actor>` (a capped test run of this Actor, which you own).
-# compute_unit_usd = 0.4
+compute_unit_usd = 0.4           # operator-declared 2026-12-11 (conservative pay-as-you-go figure)
 
 [input]
 knobs = ["urls", "limit"]        # canonical knobs a profile's [input.aliases] maps

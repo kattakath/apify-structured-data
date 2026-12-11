@@ -57,4 +57,6 @@ The full command reference is `docs/cli.md` (generated: `structured-data cli spe
 
 ## Profiles
 
-No profiles yet: `structured-data profile add <owner/name>` writes the first.
+| Slug | Actor | Build | Record | Cap $/run |
+|---|---|---|---|---|
+| `structured-data-extractor` | `ismailkattakath/structured-data-extractor` | `0.1.1` | `structured_page.v1` | 0.04 |
