@@ -1,0 +1,7 @@
+# The Actor image's dependencies (pip, in the Dockerfile). extruct and httpx are pinned to the versions the
+# offline tests run under Nix (flake.nix testPythonPackages, nixpkgs pinned by flake.lock).
+# https://pip.pypa.io/en/latest/reference/requirements-file-format/
+
+apify >= 4.0.0, < 5.0.0
+extruct == 0.18.0
+httpx == 0.28.1

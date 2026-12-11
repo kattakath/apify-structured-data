@@ -1,0 +1,50 @@
+{
+    "$schema": "https://apify.com/schemas/v1/input.ide.json",
+    "title": "Structured Data Extractor input",
+    "type": "object",
+    "schemaVersion": 1,
+    "properties": {
+        "startUrls": {
+            "title": "Start URLs",
+            "type": "array",
+            "description": "The pages to extract structured data from. Each URL is fetched once; links are not followed.",
+            "editor": "requestListSources",
+            "prefill": [{ "url": "https://schema.org/Product" }]
+        },
+        "maxPages": {
+            "title": "Max pages",
+            "type": "integer",
+            "description": "The most pages to fetch in one run (start URLs beyond this are skipped).",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 1000
+        },
+        "formats": {
+            "title": "Formats",
+            "type": "array",
+            "description": "Which structured-data syntaxes to extract.",
+            "editor": "select",
+            "items": {
+                "type": "string",
+                "enum": ["json-ld", "microdata", "opengraph", "rdfa"],
+                "enumTitles": ["JSON-LD", "Microdata", "Open Graph", "RDFa"]
+            },
+            "default": ["json-ld", "microdata", "opengraph", "rdfa"]
+        },
+        "respectRobotsTxt": {
+            "title": "Respect robots.txt",
+            "type": "boolean",
+            "description": "Skip pages that the site's robots.txt disallows (recorded with an error, not fetched).",
+            "default": true
+        },
+        "maxRequestsPerMinute": {
+            "title": "Max requests per minute",
+            "type": "integer",
+            "description": "A ceiling on the request rate, robots.txt fetches included.",
+            "default": 30,
+            "minimum": 1,
+            "maximum": 120
+        }
+    },
+    "required": ["startUrls"]
+}

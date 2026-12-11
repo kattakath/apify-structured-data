@@ -1,0 +1,111 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "title": "structured_page.v1",
+    "description": "One fetched page and the structured data found in it (JSON-LD, microdata, Open Graph; typed RDFa nodes are folded into jsonld). .actor/dataset_schema.json is generated from this file.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "url",
+      "fetched_at",
+      "status",
+      "types",
+      "jsonld",
+      "microdata",
+      "opengraph",
+      "error"
+    ],
+    "properties": {
+      "url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "fetched_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "status": {
+        "type": "integer"
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "jsonld": {
+        "type": "array"
+      },
+      "microdata": {
+        "type": "array"
+      },
+      "opengraph": {
+        "type": "object"
+      },
+      "error": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    }
+  },
+  "views": {
+    "overview": {
+      "title": "Overview",
+      "transformation": {
+        "fields": [
+          "url",
+          "fetched_at",
+          "status",
+          "types",
+          "jsonld",
+          "microdata",
+          "opengraph",
+          "error"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "url": {
+            "label": "url",
+            "format": "link"
+          },
+          "fetched_at": {
+            "label": "fetched_at",
+            "format": "date"
+          },
+          "status": {
+            "label": "status",
+            "format": "number"
+          },
+          "types": {
+            "label": "types",
+            "format": "array"
+          },
+          "jsonld": {
+            "label": "jsonld",
+            "format": "array"
+          },
+          "microdata": {
+            "label": "microdata",
+            "format": "array"
+          },
+          "opengraph": {
+            "label": "opengraph",
+            "format": "object"
+          },
+          "error": {
+            "label": "error",
+            "format": "text"
+          }
+        }
+      }
+    }
+  }
+}

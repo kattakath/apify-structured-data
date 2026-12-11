@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "structured_page.v1",
+  "description": "One fetched page and the structured data found in it (JSON-LD, microdata, Open Graph; typed RDFa nodes are folded into jsonld). .actor/dataset_schema.json is generated from this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "fetched_at", "status", "types", "jsonld", "microdata", "opengraph", "error"],
+  "properties": {
+    "url": {"type": "string", "format": "uri"},
+    "fetched_at": {"type": "string", "format": "date-time"},
+    "status": {"type": "integer"},
+    "types": {"type": "array", "items": {"type": "string"}},
+    "jsonld": {"type": "array"},
+    "microdata": {"type": "array"},
+    "opengraph": {"type": "object"},
+    "error": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+  }
+}

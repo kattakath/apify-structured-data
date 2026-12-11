@@ -1,0 +1,7 @@
+{
+  "page-extracted": {
+    "eventTitle": "Page extracted",
+    "eventDescription": "One page fetched (HTTP status below 400) and its structured data extracted; blocked, unreachable and error pages are not charged. Unused while actor.toml [pricing] enabled = false; price it above 0 before a Store listing.",
+    "eventPriceUsd": 0
+  }
+}
