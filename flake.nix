@@ -46,7 +46,7 @@
             ps.rfc3339-validator
             ps.rfc3986-validator
           ];
-          # secretItems = { APIFY_TOKEN = "apify:token"; };  # Keychain item NAME apps.refresh reads via `secret exec`
+          # secretItems = { APIFY_TOKEN = "apify:api.apify.com:token"; };  # Keychain item NAME apps.refresh reads via `secret exec`
         };
     in
     {
