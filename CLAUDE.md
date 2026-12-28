@@ -22,6 +22,10 @@ list: after editing either, run `structured-data claude-md` and commit both (`ni
   - `my_actor/charge.py`: pay-per-event, off by default;
   - `actor.toml` (manifest), `records/structured_page.v1.json` (the record contract);
   - `tests/` (offline, synthetic `example.invalid` pages), `harness.toml` + `actors/` (capped cloud test runs).
+- **repo-kit** (`repoKit` in `flake.nix`, the fleet's repo shape): the systems list, the dev shell, treefmt
+  and the generated `LICENSE`, `.envrc`, `.editorconfig`, `.devcontainer/`, `.github/dependabot.yml` and
+  `.claude/settings.json`. Change the options, then `nix run .#write-files`; never hand-edit those files.
+  `arm-dependabot.yml`, `status-labels.yml` and `update-flake-lock.yml` are repo-kit's template callers.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 name: ci
 
-# The fleet ci.yml (nix-apify's, same pins): ONE required check, `gate` (the shared landing
+# The fleet ci.yml (from nix-apify's; Dependabot moves its pins): ONE required check, `gate` (the shared landing
 # system, kattakath/.github). `gate` always runs and asserts each job it needs ended EXACTLY as this
 # event expects: `success` where it should run, `skipped` where it should not. A skipped job reports
 # Success (GitHub docs), so a skippable job must never BE the required check.
@@ -39,10 +39,10 @@ jobs:
     timeout-minutes: 2
     steps:
       # Fails when a commit in this event's range carries AI attribution (repo-kit's no-ai-trailer).
-      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@2c2632e1fd3dd75283568120cfbb94b60dc8eef9 # 2026-12-04
+      - uses: ismailkattakath/repo-kit/actions/no-ai-trailer@9edbc53771407313ea60dbb517817d410fd434ac # v1.0.0
       # `expect` holds a deliberate SECOND copy of the heavy jobs' `if:`. If they drift, gate goes red.
       - if: ${{ !cancelled() }}
-        uses: kattakath/.github/actions/gate@39418bef7087bca062aa4c9faf80eaa9e7b646aa # v1.1.0
+        uses: kattakath/.github/actions/gate@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3
         with:
           needs: ${{ toJSON(needs) }}
           expect: >-
@@ -53,14 +53,14 @@ jobs:
   gitleaks:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || vars.QUEUE_ENABLED != 'true'
     # The ONE shared reusable (kattakath/.github gitleaks.yml).
-    uses: kattakath/.github/.github/workflows/gitleaks.yml@a902bd23874fac263d47e9dd2f70c96dd945ea61 # v1.2.0
+    uses: kattakath/.github/.github/workflows/gitleaks.yml@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3
 
   flake-check:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || vars.QUEUE_ENABLED != 'true'
     # The fleet's ONE flake-check (kattakath/.github nix-flake-check.yml, nix-config ADR-016), on both
     # Linux arches; all-systems-eval first evaluates every output on every declared system (darwin
     # included), then each leg builds its own system's checks, the repo-kit drift checks included.
-    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@39418bef7087bca062aa4c9faf80eaa9e7b646aa # v1.1.0
+    uses: kattakath/.github/.github/workflows/nix-flake-check.yml@840fc2eb3b0fd704ce0ed50a8ff8a7643dafff3a # v1.2.3
     with:
       all-systems-eval: true
       timeout-minutes: 60
@@ -80,8 +80,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: kattakath
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
