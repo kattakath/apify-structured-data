@@ -3,7 +3,8 @@
 #   testPythonPackages, nixpkgs pinned by flake.lock); bump both places together.
 # - apify: the latest 4.x on PyPI when pinned (2026-12-11); the SDK is not in nixpkgs, so no test runs it.
 # Transitive dependencies are NOT pinned here: the built image's full `pip freeze` (the Dockerfile prints it)
-# is captured at the first `actor push` (Plan 2 Step 5) and pinned then.
+# is OVERDUE (build 0.1.1 was pushed without it): capture and pin it at the next `actor push`. A nix-apify
+# push-check gate that refuses an unfrozen file is the watcher (decided 2026-12-28, not shipped yet).
 # https://pip.pypa.io/en/latest/reference/requirements-file-format/
 
 apify == 4.3.0

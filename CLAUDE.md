@@ -37,8 +37,10 @@ list: after editing either, run `structured-data claude-md` and commit both (`ni
 - **Dependencies are pinned twice, on purpose:** `requirements.txt` (the image, pip) pins exactly the
   versions of extruct, httpx and rfc3986-validator that `flake.nix` `testPythonPackages` gives the tests
   (nixpkgs, `flake.lock`); bump both together. `apify` is pinned exactly too, but no test runs it (it is not
-  in nixpkgs). Transitive dependencies are not pinned yet: at the first `actor push` (Plan 2 Step 5),
-  capture the built image's `pip freeze` (the Dockerfile prints it) and pin it.
+  in nixpkgs). Transitive dependencies are not pinned yet, and that is
+  OVERDUE: build 0.1.1 was pushed without it. At the next `actor push`, capture the built image's `pip
+  freeze` (the Dockerfile prints it) and pin it. The watcher is a nix-apify push-check gate that refuses an
+  unfrozen requirements.txt (operator decision 2026-12-28; not shipped yet).
 - **Fetching is polite and bounded in `my_actor/polite.py`:** no automatic redirects; every hop is
   address-checked (public addresses only), robots-checked and rate-limited; 60 s per request, 5 MB per
   page, 500 KiB per robots.txt, HTML only. Keep it that way.

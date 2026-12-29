@@ -2,7 +2,11 @@
 request-rate ceiling, the address check and the hand-followed redirects. httpx is the only network library;
 the Apify SDK is never imported here, so tests/ drive this with httpx.MockTransport offline.
 
-The scrape-harness safeguards restated for Apify's runtime, not imported:
+The scrape-harness safeguards restated for Apify's runtime, not imported. Importing them is impossible: the
+image installs only requirements.txt with pip, and scrape-harness is a Nix-built package that is not on PyPI.
+A parity test has nothing to compare either, because scrape-harness holds no such constants: crawlee applies
+its robots.txt and rate limits (crawl.py). The limits below are this module's own, and tests/ hold the README
+to them.
 
 - robots.txt (RFC 9309): fetched once per origin, following at most 5 redirects, reading at most 500 KiB.
   A 4xx file means no rules (allow all); a 5xx, a network error or a refused address means disallow all.
