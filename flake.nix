@@ -72,6 +72,14 @@
         };
         claude.enable = true;
         shape.enable = true;
+        # The Dockerfile's FROM is pinned by digest; this entry moves the pin (the kit adds the 7-day cooldown).
+        dependabot.updates = [
+          {
+            package-ecosystem = "docker";
+            directory = "/";
+            schedule.interval = "weekly";
+          }
+        ];
       };
 
       perSystem =
