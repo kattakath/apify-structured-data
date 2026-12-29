@@ -85,6 +85,11 @@ def redirect(location, status=302):
     return respond(status, headers={"location": location})
 
 
+def meant(request):
+    """The URL a request meant: it goes to the checked address (polite.pinned_request), the name in Host."""
+    return str(request.url.copy_with(netloc=request.headers["host"].encode("ascii")))
+
+
 def site(routes, sent=None):
     """An httpx.MockTransport serving `routes` ({url: route}); anything else is a 404. Every request is
     appended to `sent`."""
@@ -93,7 +98,7 @@ def site(routes, sent=None):
     def handler(request):
         if sent is not None:
             sent.append(request)
-        route = routes.get(str(request.url))
+        route = routes.get(meant(request))
         return route(request) if route else httpx.Response(404, text="not found", headers=HTML)
 
     return httpx.MockTransport(handler)

@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 import pytest
-from fixtures import BASE, DEEP_JSONLD, JSONLD_ONLY, MALFORMED_JSONLD, public_resolver, redirect, respond, site
+from fixtures import BASE, DEEP_JSONLD, JSONLD_ONLY, MALFORMED_JSONLD, meant, public_resolver, redirect, respond, site
 from jsonschema import Draft202012Validator, FormatChecker
 
 from my_actor.extract import extract
@@ -80,7 +80,7 @@ def _run(monkeypatch, actor_input, *, charge_results=None, extract_with=None):
     asyncio.run(main.main())
     for record in FakeActor.pushed:
         VALIDATOR.validate(record)  # every pushed row, in every test
-    return FakeActor.pushed, charged, [str(r.url) for r in sent], slept
+    return FakeActor.pushed, charged, [meant(r) for r in sent], slept
 
 
 def _input(*urls, **kw):

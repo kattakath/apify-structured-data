@@ -2,10 +2,13 @@
 and a recording sleep (no network, no waiting)."""
 
 import asyncio
+import json
+import pathlib
+import re
 
 import httpx
 import pytest
-from fixtures import HTML, JSONLD_ONLY, public_resolver, redirect, respond, site
+from fixtures import HTML, JSONLD_ONLY, meant, public_resolver, redirect, respond, site
 
 from my_actor import polite
 from my_actor.polite import (
@@ -118,6 +121,35 @@ def test_the_client_never_follows_redirects_itself():
     asyncio.run(client.aclose())
 
 
+def test_the_user_agent_names_the_actor_and_version_from_actor_json():
+    spec = json.loads((pathlib.Path(__file__).parent.parent / ".actor" / "actor.json").read_text())
+    assert USER_AGENT.startswith(f"{spec['name']}/{spec['version']} ")
+    assert polite.ROBOTS_AGENT == spec["name"]
+
+
+def test_the_readme_states_the_limits_the_code_enforces():
+    """README.md is the Store-facing contract and cannot interpolate, so each stated limit is held to its
+    constant here."""
+    readme = (pathlib.Path(__file__).parent.parent / "README.md").read_text()
+    stated = {
+        "redirects": re.findall(r"followed by the Actor itself, at most (\d+)\.", readme),
+        "more than": re.findall(r"More than (\d+) redirects", readme),
+        "robots hops": re.findall(r"following at most (\d+) redirects", readme),
+        "robots KiB": re.findall(r"reading at most (\d+) KiB", readme),
+        "deadline": re.findall(r"complete within (\d+) seconds", readme),
+        "page MB": re.findall(r"\n?\s*(\d+) MB is not extracted", readme),
+    }
+    assert stated == {
+        "redirects": [str(MAX_HOPS)],
+        "more than": [str(MAX_HOPS)],
+        "robots hops": [str(MAX_HOPS)],
+        "robots KiB": [str(MAX_ROBOTS_BYTES // 1024)],
+        "deadline": [f"{polite.REQUEST_DEADLINE_S:g}"],
+        "page MB": [str(MAX_PAGE_BYTES // 1000 // 1000)],
+    }
+    assert MAX_ROBOTS_BYTES % 1024 == 0 and MAX_PAGE_BYTES % (1000 * 1000) == 0  # whole units, as stated
+
+
 # ---- the Fetcher over a mock transport ---------------------------------------------------------------
 
 
@@ -134,7 +166,7 @@ def _fetch(routes, url, *, respect_robots=True, resolver=public_resolver):
             return await Fetcher(client, limiter, respect_robots=respect_robots, resolver=resolver).page(url)
 
     outcome = asyncio.run(go())
-    return outcome, [str(r.url) for r in sent], slept, {r.headers["user-agent"] for r in sent}
+    return outcome, [meant(r) for r in sent], slept, {r.headers["user-agent"] for r in sent}
 
 
 def test_a_page_is_fetched_after_its_robots_txt_and_each_request_waits_for_the_limiter():
@@ -262,3 +294,70 @@ def test_a_network_error_gives_an_error():
 
     outcome = asyncio.run(go())  # robots.txt unreachable too: disallow all, so the page is blocked
     assert outcome.error == "blocked by robots.txt"
+
+
+# ---- DNS rebinding: the request goes to the checked address ------------------------------------------
+
+
+def _pinned(handler, url, resolver, *, respect_robots=False):
+    async def go():
+        async with make_client(httpx.MockTransport(handler)) as client:
+            return await Fetcher(client, RateLimiter(120), respect_robots=respect_robots, resolver=resolver).page(url)
+
+    return asyncio.run(go())
+
+
+def test_the_request_connects_to_the_checked_address_not_a_second_lookup():
+    sent = []
+    answers = iter([["1.1.1.1"], ["127.0.0.1"]])  # a rebinding resolver: public at the check, loopback after
+
+    async def rebinding(host, port):
+        return next(answers)
+
+    def handler(request):
+        sent.append((request.url.host, request.headers["host"], request.extensions.get("sni_hostname")))
+        return httpx.Response(200, headers=HTML, content=b"<p>ok</p>")
+
+    outcome = _pinned(handler, "https://a.invalid:8443/start", rebinding)
+    assert outcome.text == "<p>ok</p>" and outcome.final_url == "https://a.invalid:8443/start"
+    assert sent == [("1.1.1.1", "a.invalid:8443", "a.invalid")]  # the resolver was asked once, never again
+
+
+def test_a_rebinding_redirect_target_is_refused_at_its_own_check():
+    sent = []
+    answers = {"a.invalid": iter([["1.1.1.1"]]), "b.invalid": iter([["10.0.0.7"]])}
+
+    async def rebinding(host, port):
+        return next(answers[host])
+
+    def handler(request):
+        sent.append(request.url.host)
+        return httpx.Response(302, headers={"location": "https://b.invalid/in"})
+
+    outcome = _pinned(handler, f"{A}/start", rebinding)
+    assert outcome.error.startswith("refused") and sent == ["1.1.1.1"]
+
+
+def test_a_pinned_request_never_reuses_a_connection_or_carries_a_cookie():
+    sent = []
+
+    def handler(request):
+        sent.append((request.headers.get("connection"), request.headers.get("cookie")))
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"location": "https://b.invalid/end", "set-cookie": "s=1; Path=/"})
+        return httpx.Response(200, headers=HTML, content=b"<p>end</p>")
+
+    outcome = _pinned(handler, f"{A}/start", public_resolver)  # both names resolve to the same address
+    assert outcome.text == "<p>end</p>"
+    assert sent == [("close", None), ("close", None)]
+
+
+def test_an_ip_literal_url_is_sent_without_a_server_name():
+    sent = []
+
+    def handler(request):
+        sent.append((request.url.host, request.headers["host"], "sni_hostname" in request.extensions))
+        return httpx.Response(200, headers=HTML, content=b"<p>ip</p>")
+
+    outcome = _pinned(handler, "https://1.1.1.1/p", public_resolver)
+    assert outcome.text == "<p>ip</p>" and sent == [("1.1.1.1", "1.1.1.1", False)]

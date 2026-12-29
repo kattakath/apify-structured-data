@@ -1,6 +1,6 @@
 name: ci
 
-# The fleet ci.yml (from nix-apify's; Dependabot moves its pins): ONE required check, `gate` (the shared landing
+# The fleet ci.yml (nix-apify's, same pins): ONE required check, `gate` (the shared landing
 # system, kattakath/.github). `gate` always runs and asserts each job it needs ended EXACTLY as this
 # event expects: `success` where it should run, `skipped` where it should not. A skipped job reports
 # Success (GitHub docs), so a skippable job must never BE the required check.

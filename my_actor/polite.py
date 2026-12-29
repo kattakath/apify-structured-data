@@ -9,6 +9,9 @@ The scrape-harness safeguards restated for Apify's runtime, not imported:
 - Redirects are followed by hand, at most 5 hops. EVERY hop (the start URL included) must be http(s), must
   resolve only to public addresses (no loopback, private, link-local, reserved, multicast or unspecified),
   must be allowed by its own origin's robots.txt, and waits for the rate limiter before it is fetched.
+  The request connects to the address that was checked (pinned_request), never to a second lookup of the
+  name, so a DNS answer that changes between the check and the connect (rebinding) cannot reach a private
+  address. Ported from nix-apify templates/actor/my_actor/fetch.py (d0a20ea), which owns the pattern.
 - Each request is streamed inside a 60 s deadline; a page body stops at 5 MB; only HTML is read.
 """
 
@@ -16,6 +19,8 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
+import pathlib
 import socket
 import time
 from collections.abc import Awaitable, Callable
@@ -26,8 +31,16 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from rfc3986_validator import validate_rfc3986
 
-USER_AGENT = "structured-data-extractor/0.1 (+https://github.com/kattakath/apify-structured-data)"
-ROBOTS_AGENT = "structured-data-extractor"  # the product token robots.txt groups match on
+
+def _actor_spec() -> dict:
+    """The Actor's name and version, from .actor/actor.json (their one source; the image copies the whole
+    repository, so the file sits beside my_actor/ there as here)."""
+    return json.loads((pathlib.Path(__file__).resolve().parent.parent / ".actor" / "actor.json").read_text())
+
+
+_SPEC = _actor_spec()
+ROBOTS_AGENT = _SPEC["name"]  # the product token robots.txt groups match on
+USER_AGENT = f"{ROBOTS_AGENT}/{_SPEC['version']} (+https://github.com/kattakath/apify-structured-data)"
 MAX_HOPS = 5
 REQUEST_DEADLINE_S = 60.0
 MAX_PAGE_BYTES = 5 * 1000 * 1000
@@ -111,8 +124,9 @@ class Refused(Exception):
     """A hop that must not be requested: its scheme or one of its addresses."""
 
 
-async def check_target(url: str, resolver: Resolver) -> None:
-    """Raise Refused unless `url` is http(s) and every address its host has is public."""
+async def check_target(url: str, resolver: Resolver) -> str:
+    """Raise Refused unless `url` is http(s) and every address its host has is public; return the address
+    to connect to (the first one checked), so the request cannot re-resolve to another (DNS rebinding)."""
     parsed = httpx.URL(url)
     if parsed.scheme not in ("http", "https") or not parsed.host:
         raise Refused(f"refused: not an http(s) URL ({parsed.scheme or 'no'} scheme)")
@@ -126,6 +140,32 @@ async def check_target(url: str, resolver: Resolver) -> None:
     bad = [a for a in addresses if not public_address(a)]
     if bad or not addresses:
         raise Refused(f"refused: {parsed.host} resolves to a non-public address ({', '.join(bad) or 'none'})")
+    return addresses[0].split("%", 1)[0]
+
+
+def pinned_request(client: httpx.AsyncClient, url: str, address: str) -> httpx.Request:
+    """A GET of `url` sent to the checked `address`: the URL's host becomes the address, while the Host
+    header and the TLS server name (SNI, and the certificate's hostname check: httpcore passes
+    `sni_hostname` to the TLS handshake as `server_hostname`) stay the URL's own host.
+
+    The client now sees only the address, so two things keyed by host are switched off:
+    - `Connection: close`: httpcore's pool reuses a connection by origin alone (scheme, host, port), so a
+      kept-alive connection verified for one name would serve another name on the same address;
+    - cookies: the jar would file them under the address (shared by every site on it), so it is emptied
+      before each request and none is sent. A site that needs a cookie across redirects is not supported."""
+    parsed = httpx.URL(url)
+    extensions = {}
+    try:
+        ipaddress.ip_address(parsed.host)
+    except ValueError:
+        extensions["sni_hostname"] = parsed.host
+    client.cookies.clear()
+    return client.build_request(
+        "GET",
+        parsed.copy_with(host=address),
+        headers={"Host": parsed.netloc.decode("ascii"), "Connection": "close"},
+        extensions=extensions,
+    )
 
 
 # ---- fetching ----------------------------------------------------------------------------------------
@@ -175,20 +215,25 @@ class Fetcher:
         self.client, self.limiter, self.respect_robots, self.resolver = client, limiter, respect_robots, resolver
         self._robots: dict[str, Callable[[str], bool]] = {}
 
-    async def _request(self, url: str, limit: int, *, html_only: bool) -> Response:
-        """One GET, streamed inside the deadline; the body is read only for a final, wanted response."""
-        async with asyncio.timeout(REQUEST_DEADLINE_S), self.client.stream("GET", url) as r:
-            ctype = r.headers.get("content-type", "")
-            body, truncated = bytearray(), False
-            wanted = r.status_code not in REDIRECTS and r.status_code < 400 and (not html_only or _html(ctype))
-            if wanted or (not html_only and 200 <= r.status_code < 300):
-                async for chunk in r.aiter_bytes():
-                    body += chunk
-                    if len(body) > limit:
-                        truncated = True
-                        break
-            return Response(r.status_code, r.headers.get("location"), ctype, bytes(body[:limit]), truncated,
-                            r.charset_encoding)  # fmt: skip
+    async def _request(self, url: str, address: str, limit: int, *, html_only: bool) -> Response:
+        """One GET to the checked `address`, streamed inside the deadline; the body is read only for a final,
+        wanted response."""
+        async with asyncio.timeout(REQUEST_DEADLINE_S):
+            r = await self.client.send(pinned_request(self.client, url, address), stream=True)
+            try:
+                ctype = r.headers.get("content-type", "")
+                body, truncated = bytearray(), False
+                wanted = r.status_code not in REDIRECTS and r.status_code < 400 and (not html_only or _html(ctype))
+                if wanted or (not html_only and 200 <= r.status_code < 300):
+                    async for chunk in r.aiter_bytes():
+                        body += chunk
+                        if len(body) > limit:
+                            truncated = True
+                            break
+                return Response(r.status_code, r.headers.get("location"), ctype, bytes(body[:limit]), truncated,
+                                r.charset_encoding)  # fmt: skip
+            finally:
+                await r.aclose()
 
     async def _robots_for(self, url: str) -> Callable[[str], bool]:
         parsed = httpx.URL(url)
@@ -199,9 +244,9 @@ class Fetcher:
         target, rules = origin, robots_rules(None, "")
         try:
             for _ in range(MAX_HOPS + 1):
-                await check_target(target, self.resolver)
+                address = await check_target(target, self.resolver)
                 await self.limiter.wait()
-                r = await self._request(target, MAX_ROBOTS_BYTES, html_only=False)
+                r = await self._request(target, address, MAX_ROBOTS_BYTES, html_only=False)
                 if r.status in REDIRECTS and r.location:
                     target = urljoin(target, r.location)
                     continue
@@ -217,11 +262,11 @@ class Fetcher:
         target = url
         try:
             for hop in range(MAX_HOPS + 1):
-                await check_target(target, self.resolver)
+                address = await check_target(target, self.resolver)
                 if self.respect_robots and not (await self._robots_for(target))(target):
                     return Outcome(0, error="blocked by robots.txt")
                 await self.limiter.wait()
-                r = await self._request(target, MAX_PAGE_BYTES, html_only=True)
+                r = await self._request(target, address, MAX_PAGE_BYTES, html_only=True)
                 if r.status in REDIRECTS and r.location:
                     if hop == MAX_HOPS:
                         return Outcome(r.status, error=f"too many redirects (more than {MAX_HOPS})")
