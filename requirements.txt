@@ -4,7 +4,8 @@
 # - apify: the latest 4.x on PyPI when pinned (2026-12-11); the SDK is not in nixpkgs, so no test runs it.
 # Transitive dependencies are NOT pinned here: the built image's full `pip freeze` (the Dockerfile prints it)
 # is OVERDUE (build 0.1.1 was pushed without it): capture and pin it at the next `actor push`. A nix-apify
-# push-check gate that refuses an unfrozen file is the watcher (decided 2026-12-28, not shipped yet).
+# push-check gate that refuses an unfrozen file is the watcher, tracked as the open issue
+# https://github.com/kattakath/nix-apify/issues/10 (not built yet).
 # https://pip.pypa.io/en/latest/reference/requirements-file-format/
 
 apify == 4.3.0
